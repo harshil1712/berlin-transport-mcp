@@ -2,6 +2,10 @@
 
 An MCP server that provides access to Berlin's public transport data through the VBB (Verkehrsverbund Berlin-Brandenburg) API. This server wraps the [v6.vbb.transport.rest](https://v6.vbb.transport.rest/) API.
 
+<a href="https://glama.ai/mcp/servers/@harshil1712/berlin-transport-mcp">
+  <img width="380" height="200" src="https://glama.ai/mcp/servers/@harshil1712/berlin-transport-mcp/badge" alt="Berlin Transport Server MCP server" />
+</a>
+
 ## Available Tools
 
 ### 1. search_stops
