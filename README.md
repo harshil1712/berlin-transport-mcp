@@ -2,33 +2,56 @@
 
 An MCP server that provides access to Berlin's public transport data through the VBB (Verkehrsverbund Berlin-Brandenburg) API. This server wraps the [v6.vbb.transport.rest](https://v6.vbb.transport.rest/) API.
 
+This server uses [Code Mode](https://developers.cloudflare.com/agents/tools/codemode/): instead of exposing one MCP tool per API operation, the VBB API is described as an OpenAPI spec and the server exposes exactly two tools, `search` and `execute`. The model reads the spec, then writes and runs a short JavaScript snippet in a sandboxed [Dynamic Worker](https://developers.cloudflare.com/dynamic-workers/) to call the API — which scales far better than dumping every tool schema into the model's context window, and lets it chain multiple calls (e.g. search a stop, then fetch its departures) in a single sandbox run.
+
+## Get started
+
+```bash
+npm install
+npm run dev
+```
+
+This starts a local server at `http://localhost:8787/mcp`.
+
+```bash
+npm run deploy
+```
+
+This deploys the Worker to a URL like: `berlin-transport-mcp.<your-account>.workers.dev/mcp`.
+
 ## Available Tools
 
-### 1. search_stops
-Search for public transport stops in Berlin-Brandenburg.
+- **`search`** — Search the OpenAPI spec (`codemode.spec()`) to discover available operations, parameters, and response shapes before calling the API.
+- **`execute`** — Run a short async JavaScript snippet that calls `codemode.request({ method, path, query })` against the VBB API. The host proxies the actual HTTP request; the sandbox has no direct network access.
 
-**Parameters:**
-- `query` (string): Search query for stops
+### Underlying API operations
 
-### 2. get_departures
-Get upcoming departures for a specific stop.
+The OpenAPI spec exposed to the model covers:
 
-**Parameters:**
-- `stop_id` (string): Stop ID to get departures for
-- `results` (number, optional): Number of results to return
+- **`getLocations`** (`GET /locations`) — search for stops, stations, addresses, and points of interest.
+- **`getDepartures`** (`GET /stops/{id}/departures`) — upcoming departures for a stop.
+- **`getJourneys`** (`GET /journeys`) — journey options between an origin and a destination.
 
-### 3. get_journeys
-Get journey options from one stop to another.
+For more details about the underlying API, visit [v6.vbb.transport.rest/getting-started.html](https://v6.vbb.transport.rest/getting-started.html).
 
-**Parameters:**
-- `from` (string): Origin stop ID
-- `to` (string): Destination stop ID
-- `departure` (string, optional): Departure time (e.g. "tomorrow 2pm")
-- `results` (number, optional): Number of results to return
+## Customizing your MCP Server
+
+The OpenAPI spec passed to `openApiMcpServer` and the `request` proxy function both live in `src/index.ts`. To wrap a different API:
+
+1. Update `API_ORIGIN` and `openApiSpec` with the new API's paths/operations.
+2. Adjust the `request` function if the upstream API needs different methods, auth headers, or response handling.
+
+## Connect to Cloudflare AI Playground
+
+You can connect to your MCP server from the Cloudflare AI Playground, which is a remote MCP client:
+
+1. Go to https://playground.ai.cloudflare.com/
+2. Enter your deployed MCP server URL (`berlin-transport-mcp.<your-account>.workers.dev/mcp`)
+3. You can now use the `search` and `execute` tools directly from the playground!
 
 ## Connect Claude Desktop to your MCP server
 
-You can also connect to your remote MCP server from local MCP clients, by using the [mcp-remote proxy](https://www.npmjs.com/package/mcp-remote). 
+You can also connect to your remote MCP server from local MCP clients, by using the [mcp-remote proxy](https://www.npmjs.com/package/mcp-remote).
 
 To connect to your MCP server from Claude Desktop, follow [Anthropic's Quickstart](https://modelcontextprotocol.io/quickstart/user) and within Claude Desktop go to Settings > Developer > Edit Config.
 
@@ -37,41 +60,15 @@ Update with this configuration:
 ```json
 {
   "mcpServers": {
-    "calculator": {
+    "berlin-transport": {
       "command": "npx",
       "args": [
         "mcp-remote",
-        "https://berlin-transport.mcp-tools.app/sse"  // or if local http://localhost:8787/sse
+        "https://berlin-transport.mcp-tools.app/mcp"  // or if local http://localhost:8787/mcp
       ]
     }
   }
 }
 ```
 
-Restart Claude and you should see the tools become available.
-
-## API Documentation
-For more details about the underlying API, visit [v6.vbb.transport.rest/getting-started.html](https://v6.vbb.transport.rest/getting-started.html).
-
-## Get started: 
-
-[![Deploy to Workers](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/cloudflare/ai/tree/main/demos/remote-mcp-authless)
-
-This will deploy your MCP server to a URL like: `remote-mcp-server-authless.<your-account>.workers.dev/sse`
-
-Alternatively, you can use the command line below to get the remote MCP Server created on your local machine:
-```bash
-npm create cloudflare@latest -- my-mcp-server --template=cloudflare/ai/demos/remote-mcp-authless
-```
-
-## Customizing your MCP Server
-
-To add your own [tools](https://developers.cloudflare.com/agents/model-context-protocol/tools/) to the MCP server, define each tool inside the `init()` method of `src/index.ts` using `this.server.tool(...)`.
-
-## Connect to Cloudflare AI Playground
-
-You can connect to your MCP server from the Cloudflare AI Playground, which is a remote MCP client:
-
-1. Go to https://playground.ai.cloudflare.com/
-2. Enter your deployed MCP server URL (`remote-mcp-server-authless.<your-account>.workers.dev/sse`)
-3. You can now use your MCP tools directly from the playground!
+Restart Claude and you should see the `search` and `execute` tools become available.

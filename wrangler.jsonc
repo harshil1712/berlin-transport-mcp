@@ -6,26 +6,15 @@
 	"$schema": "node_modules/wrangler/config-schema.json",
 	"name": "berlin-transport-mcp",
 	"main": "src/index.ts",
-	"compatibility_date": "2025-03-10",
+	"compatibility_date": "2026-07-27",
 	"compatibility_flags": [
 		"nodejs_compat"
 	],
-	"migrations": [
+	"worker_loaders": [
 		{
-			"new_sqlite_classes": [
-				"BerlinTransportMCP"
-			],
-			"tag": "v1"
+			"binding": "LOADER"
 		}
 	],
-	"durable_objects": {
-		"bindings": [
-			{
-				"class_name": "BerlinTransportMCP",
-				"name": "MCP_OBJECT"
-			}
-		]
-	},
 	"observability": {
 		"enabled": true
 	}
